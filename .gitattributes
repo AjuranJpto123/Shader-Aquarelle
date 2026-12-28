@@ -1,0 +1,7 @@
+* text=auto
+*.nnb binary
+*.bytes binary
+*.bin binary
+*.png binary
+*.jpg binary
+*.mp4 binary

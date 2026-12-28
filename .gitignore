@@ -1,0 +1,38 @@
+# Unity : dossiers générés, recréés automatiquement à l'ouverture du projet
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Fichiers générés par les éditeurs de code (VS Code, Visual Studio, Rider)
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+*.unityproj
+.vs/
+.idea/
+.vscode/
+
+# Outils .NET (Tools/Simulation) : on garde leurs projets, pas leurs fichiers compilés
+!/Tools/**/*.csproj
+!/Tools/**/*.sln
+/Tools/**/bin/
+/Tools/**/obj/
+/Tools/**/TestResults/
+
+# Divers
+*.apk
+*.aab
+*.unitypackage
+crashlytics-build.properties
+.DS_Store
+Thumbs.db
