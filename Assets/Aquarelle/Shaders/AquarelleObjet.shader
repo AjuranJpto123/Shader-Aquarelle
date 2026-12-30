@@ -30,6 +30,9 @@ Shader "Aquarelle/Objet"
         _Effrange ("Silhouette effrangee (feuillage)", Range(0,1)) = 0
         _Courant ("Courant (eau)", Range(0,0.2)) = 0
         [Toggle] _AncrageObjet ("Motif colle a l'objet (personnages)", Float) = 0
+        [Enum(Palit (sol),0,Par pixel (herbe),1,D un bloc (arbre maison),2)] _Disparait ("Au bord du monde", Float) = 0
+        _Souplesse ("Souplesse au vent", Range(0,1)) = 0
+        [Enum(Hauteur de l objet,0,Alpha des sommets,1)] _PoidsVent ("Ce qui plie", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Faces cachees", Float) = 2
     }
 

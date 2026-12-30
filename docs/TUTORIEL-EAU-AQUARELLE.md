@@ -1,5 +1,7 @@
 # Coder une vraie eau aquarelle dans Unity
 
+> **Dans ce dépôt, l'eau est déjà terminée** : `AquarelleEau.shader`, `OndesEau.cs` et `ReflexionEau.cs` contiennent l'étape 6, plus la pluie, les palettes et les taches de pigment. Le tutoriel sert à la refaire soi-même, depuis zéro. Le code des étapes est donc plus court que celui du dépôt.
+
 18 décembre 2026
 
 ## Ce que vous allez construire

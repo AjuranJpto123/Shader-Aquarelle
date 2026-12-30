@@ -1,0 +1,11 @@
+{
+    "name": "Aquarelle.Editor",
+    "rootNamespace": "",
+    "references": [
+        "Aquarelle",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": true
+}

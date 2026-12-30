@@ -645,7 +645,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: caf435f669d843341854f787d5a540d3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OndesEau
-  niveauEau: -0.38
+  rayon: 1.4
 --- !u!1 &228907043
 GameObject:
   m_ObjectHideFlags: 0
@@ -818,7 +818,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 527e6a3ce64a02b44b56772ae47c160d, type: 2}
+  - {fileID: 2100000, guid: ad10fc7ac9d980a4d8c16c2b7a0b4a95, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1094,7 +1094,7 @@ MonoBehaviour:
   - {x: 4.738381, y: 0, z: -18}
   - {x: 3.2357633, y: 0, z: -21}
   - {x: 2.6034853, y: 0, z: -24}
-  largeur: 4.6
+  largeur: 4
   finesse: 8
 --- !u!23 &617662133
 MeshRenderer:
@@ -1434,8 +1434,17 @@ MonoBehaviour:
   centre: {fileID: 185707193}
   rayonPeint: 13
   douceurDuBord: 3
+  zonesSeulement: 0
   effetActif: 1
   dureeApparition: 3.5
+  palette: {fileID: 0}
+  dureePalette: 2.5
+  pluie: 0
+  forceVent: 0.35
+  vitesseVent: 1.2
+  directionVent: 60
+  aide: "ZQSD / fl\xE8ches : marcher     C : avec / sans aquarelle     R : repeindre
+    le monde"
 --- !u!4 &759199471
 Transform:
   m_ObjectHideFlags: 0
@@ -1801,7 +1810,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ReflexionEau
   principale: {fileID: 700251181}
-  niveauEau: -0.38
+  surface: {fileID: 617662131}
   resolution: 270
 --- !u!114 &976026670
 MonoBehaviour:
@@ -3027,7 +3036,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 527e6a3ce64a02b44b56772ae47c160d, type: 2}
+  - {fileID: 2100000, guid: ad10fc7ac9d980a4d8c16c2b7a0b4a95, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

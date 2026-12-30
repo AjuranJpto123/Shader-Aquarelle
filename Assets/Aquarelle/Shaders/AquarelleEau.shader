@@ -6,7 +6,8 @@ Shader "Aquarelle/Eau"
 
         [Header(Profondeur)]
         _ProfondeurMax ("Profondeur de l'eau foncee", Range(0.05,3)) = 0.4
-                [Header(Couleur)]
+
+        [Header(Couleur)]
         _CouleurEau ("Couleur de l'eau", Color) = (0.36,0.62,0.78,1)
         _DensiteBord ("Densite au bord", Range(0,1)) = 0.35
         _DensiteFond ("Densite au milieu", Range(0.5,3)) = 1.5
@@ -31,6 +32,10 @@ Shader "Aquarelle/Eau"
         _ForceReflet ("Force des reflets", Range(0,1)) = 0.6
         _EtirementReflet ("Etirement vertical", Range(0,0.1)) = 0.03
 
+        [Header(Adaptation)]
+        _Echelle ("Echelle du monde", Float) = 1
+        [Toggle] _MotifMonde ("Eau sans ruban (lac, plan)", Float) = 0
+        _Contraste ("Contraste des reflets", Range(1,4)) = 2
     }
 
     SubShader
@@ -62,9 +67,12 @@ Shader "Aquarelle/Eau"
                 float _LargeurBlanc, _Irregularite, _Lisere;
                 float _Vitesse, _ForceTraits, _ForceOndes;
                 float _ForceReflet, _EtirementReflet;
-
+                float _Echelle, _MotifMonde, _Contraste;
             CBUFFER_END
-            float4 _EauJoueur;   // xyz : position du personnage, w : 1 s'il est dans l'eau
+
+            #define EAU_MAX 8
+            float4 _EauObjets[EAU_MAX];   // xyz : pieds de l'objet, w : rayon de ses ronds
+            float _EauNombre;
             TEXTURE2D(_RefletTex);
             SAMPLER(sampler_RefletTex);
             float _RefletActif;  // 1 quand ReflexionEau.cs tourne
@@ -92,40 +100,31 @@ Shader "Aquarelle/Eau"
                 return o;
             }
 
-            float4 Bruit(float2 uv) { return SAMPLE_TEXTURE2D(_BruitTex, sampler_BruitTex, uv); }
-
-            // Profondeur brute (0 a 1) -> metres depuis la camera orthographique.
-            float Distance(float z)
+            // Position dans le monde du decor visible derriere l'eau.
+            float3 PointDuFond(float2 ecran)
             {
+                float z = SampleSceneDepth(ecran);
                 #if !UNITY_REVERSED_Z
-                    z = 1.0 - z;
+                    z = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, z);
                 #endif
-                return lerp(_ProjectionParams.z, _ProjectionParams.y, z);
-            }
-
-            // Le meme bord de monde que dans AquarelleObjetPasses.hlsl.
-            float ZonePeinte(float3 positionWS)
-            {
-                if (_AquaRayon <= 0.0) return 1.0;
-                float2 plan = PlanEcran(positionWS);
-                float tache = Bruit(plan * 0.045).r * 0.75 + Bruit(plan * 0.16).g * 0.25;
-                float dist = distance(positionWS.xz, _AquaCentre.xz) + (tache - 0.5) * _AquaRayon * 0.5;
-                return smoothstep(0.0, 1.0, (_AquaRayon - dist) / max(_AquaDouceur, 0.01));
+                return ComputeWorldSpacePosition(ecran, z, UNITY_MATRIX_I_VP);
             }
 
             float4 Frag(Sortie i) : SV_Target
             {
                 // --- 1. Profondeur ---
                 float2 ecran = GetNormalizedScreenSpaceUV(i.positionCS);
-                float fond = Distance(SampleSceneDepth(ecran));
-                float surface = Distance(i.positionCS.z);
-                float profondeur = (fond - surface) * UNITY_MATRIX_V[2].y;
+                float echelle = max(_Echelle, 0.001);
+                float profondeur = (i.positionWS.y - PointDuFond(ecran).y) / echelle;
                 float eau = saturate(profondeur / _ProfondeurMax);
                 // --- 2. Couleur ---
-                float2 motif = i.uv;
+                float2 motif = (_MotifMonde > 0.5 ? i.positionWS.xz : i.uv) / echelle;
                 motif.y -= _Time.y * _Vitesse;      // 4. le motif descend la riviere
                 float4 lavis = Bruit(motif * float2(1.0, 0.45) * _EchelleLavis);
                 float ombre = GetMainLight(TransformWorldToShadowCoord(i.positionWS)).shadowAttenuation;
+
+                // Touche C : une eau 3D ordinaire, pour comparer.
+                if (_AquaDesactive > 0.5) return float4(_CouleurEau.rgb * (0.35 + 0.65 * ombre), 0.8);
 
                 float d = lerp(_DensiteBord, _DensiteFond, eau);
                 d += (lavis.r - 0.5) * 2.0 * _Variation;
@@ -133,7 +132,7 @@ Shader "Aquarelle/Eau"
                 float alpha = lerp(_OpaciteBord, 1.0, eau);
                 float blanc = 0.0;
                 // --- 3. Berges ---
-                float tremble = (Bruit(PlanEcran(i.positionWS) * 0.35).g - 0.5) * _Irregularite;
+                float tremble = (Bruit(i.positionWS.xz / echelle * 0.35).g - 0.5) * _Irregularite;
                 float p = profondeur + tremble;
                 blanc = 1.0 - smoothstep(_LargeurBlanc * 0.6, _LargeurBlanc, p);
                 float ecart = (p - _LargeurBlanc * 1.5) / max(_LargeurBlanc * 0.6, 0.001);
@@ -144,12 +143,19 @@ Shader "Aquarelle/Eau"
                 trait = smoothstep(0.60, 0.68, trait) * eau;
                 blanc = max(blanc, trait * _ForceTraits);
 
-                float rayon = distance(i.positionWS.xz, _EauJoueur.xz) + tremble * 2.0;
-                float onde = sin(rayon * 14.0 - _Time.y * 5.0);
-                onde = smoothstep(0.55, 0.85, onde) * smoothstep(1.4, 0.4, rayon) * _EauJoueur.w;
-                blanc = max(blanc, onde * _ForceOndes);
+                for (int n = 0; n < (int)_EauNombre; n++)
+                {
+                    float4 o = _EauObjets[n];
+                    float r = distance(i.positionWS.xz, o.xz) / o.w + tremble * 1.4;   // 0 au centre, 1 au bord
+                    float h = (i.positionWS.y - o.y) / o.w;                            // hauteur d'eau au-dessus des pieds
+                    float onde = smoothstep(0.55, 0.85, sin(r * 20.0 - _Time.y * 5.0));
+                    onde *= smoothstep(1.0, 0.3, r) * smoothstep(0.0, 0.1, h) * step(h, 2.0);
+                    blanc = max(blanc, onde * _ForceOndes);
+                }
+                blanc = max(blanc, AnneauxPluie(i.positionWS.xz / echelle) * eau * 0.85);
 
-                float3 c = Densite(_CouleurEau.rgb, max(d, 0.05));
+                float3 couleur = lerp(_CouleurEau.rgb, dot(_CouleurEau.rgb, float3(0.3, 0.55, 0.15)), _PalDelave * 0.8);
+                float3 c = Densite(couleur, max(d + _PalDensite, 0.05));
 
                 // --- 5. Reflets ---
                 float2 q = float2(ecran.x, 1.0 - ecran.y);   // l'image de la camera miroir est retournee
@@ -158,12 +164,22 @@ Shader "Aquarelle/Eau"
                 for (int k = -2; k <= 2; k++)
                     reflet += SAMPLE_TEXTURE2D(_RefletTex, sampler_RefletTex, q + float2(0, k * 0.5 * _EtirementReflet)).rgb;
                 reflet /= 5.0;
-                c *= lerp(float3(1, 1, 1), reflet, _ForceReflet * _RefletActif * eau);
+                reflet = pow(saturate(reflet), _Contraste);
+                float part = _ForceReflet * _RefletActif * eau;
+                c *= lerp(float3(1, 1, 1), reflet, part);
+                blanc *= lerp(1.0, dot(reflet, 0.333), part);   // moins de traits blancs dans un reflet sombre
+
+                // --- 6. Pigment verse dans l'eau, lumieres et palette ---
+                float4 taches = LireTaches(i.positionWS);
+                c = PoserTaches(c, taches.rgb, 0.8);
+                alpha = max(alpha, saturate(dot(taches.rgb, 0.5)));
+                float4 lumieres = LumieresPigment(i.positionWS, float3(0, 1, 0), lavis.g);
 
                 // --- Melange final : le blanc du papier passe par-dessus tout ---
                 c = lerp(c, float3(1, 1, 1), blanc);
+                c = Eclairer(LavisAmbiant(c, lumieres.a, 1.0), lumieres);
                 alpha = max(alpha, blanc);
-                float peint = ZonePeinte(i.positionWS);
+                float peint = smoothstep(0.0, 1.0, ResteDeZone(i.positionWS));
                 return float4(lerp(float3(1, 1, 1), c, peint), lerp(1.0, alpha, peint));
 
             }

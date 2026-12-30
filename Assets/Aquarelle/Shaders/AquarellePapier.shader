@@ -38,6 +38,8 @@ Shader "Aquarelle/Papier"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local_fragment _TRAIT
+            // Version legere pour telephone (QualiteAquarelle.cs) : 3 lectures d'image au lieu de 10.
+            #pragma multi_compile_fragment _ AQUA_LEGER
 
             #include "AquarelleCommun.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
@@ -83,11 +85,15 @@ Shader "Aquarelle/Papier"
 
                 float2 r = _LargeurBord * iso;
                 float3 c  = Lire(p);
+                #if defined(AQUA_LEGER)
+                float3 moyenne = (Lire(p + r * float2(0.8, 0.8)) + Lire(p - r * float2(0.8, 0.8))) * 0.5;
+                #else
                 float3 c1 = Lire(p + r * float2( 1, 0.4));
                 float3 c2 = Lire(p + r * float2(-1,-0.4));
                 float3 c3 = Lire(p + r * float2(-0.4, 1));
                 float3 c4 = Lire(p + r * float2( 0.4,-1));
                 float3 moyenne = (c1 + c2 + c3 + c4) * 0.25;
+                #endif
 
                 // Seul le cote sombre d'un contour fonce : c'est le bord de la tache.
                 float bord = saturate(dot(moyenne - c, float3(0.3, 0.5, 0.2)) - 0.004);
@@ -98,7 +104,7 @@ Shader "Aquarelle/Papier"
                 d += (0.5 - papier.a) * _GrainPigment;
                 c = Densite(c, max(d, 0.0));
 
-                #if defined(_TRAIT)
+                #if defined(_TRAIT) && !defined(AQUA_LEGER)
                 {
                     float2 q = r * 0.6;
                     float z = Prof(p);
@@ -112,9 +118,26 @@ Shader "Aquarelle/Papier"
                 }
                 #endif
 
+                // Pluie : traits de papier nu, en biais, plus rares dans le fond.
+                if (_AquaPluie > 0.0)
+                {
+                    float2 g = float2(plan.x + plan.y * 0.18, plan.y);
+                    float traits = 0.0;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float col = floor(g.x * (7.0 + k * 4.0));
+                        float2 h = Hasard(float3(col, k * 31.0, 3.0));
+                        float y = frac(g.y * (0.16 + k * 0.05) + _Time.y * (1.5 + h.x * 0.7) + h.y);
+                        float x = abs(frac(g.x * (7.0 + k * 4.0)) - 0.5);
+                        traits = max(traits, smoothstep(0.10, 0.03, x) * smoothstep(0.0, 0.02, y) * smoothstep(0.13, 0.05, y) * step(h.x, 0.6));
+                    }
+                    float peinture = 1.0 - smoothstep(0.88, 0.98, dot(c, float3(0.333, 0.333, 0.333)));
+                    c = lerp(c, float3(1, 1, 1), traits * peinture * _AquaPluie * 0.45);
+                }
+
                 // Relief du papier eclaire de biais.
                 float voisin = SAMPLE_TEXTURE2D(_BruitTex, sampler_BruitTex, plan * _EchellePapier + 0.004).a;
-                c *= _TeintePapier.rgb * (1.0 + (papier.a - voisin) * _GrainPapier);
+                c *= lerp(_TeintePapier.rgb, _PalPapier.rgb, _PalPapier.a) * (1.0 + (papier.a - voisin) * _GrainPapier);
                 return float4(saturate(c), 1);
             }
             ENDHLSL

@@ -39,6 +39,7 @@ Material:
     - _Cull: 2
     - _DensiteOmbre: 0.2
     - _Dilution: 0.45
+    - _Disparait: 2
     - _EchelleBord: 0.3
     - _EchelleLavis: 0.14
     - _Effrange: 0.75
@@ -47,8 +48,10 @@ Material:
     - _IrregulariteBord: 0.55
     - _Lisere: 0.5
     - _MelangeVoisine: 0.5
+    - _PoidsVent: 0
     - _SeuilLumiere: 0.8
     - _SeuilOmbre: 0.52
+    - _Souplesse: 0.3
     - _VariationLavis: 0.9
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

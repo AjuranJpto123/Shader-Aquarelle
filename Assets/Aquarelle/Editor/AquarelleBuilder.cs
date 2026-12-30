@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 using Random = UnityEngine.Random;
 
 /// <summary>Menu Aquarelle : construit le bruit, les materiaux, le rendu 3D et la scene Prairie.</summary>
-public static class AquarelleBuilder
+public static partial class AquarelleBuilder
 {
     const string Racine = "Assets/Aquarelle/";
     const string Gen = Racine + "Generes/";
@@ -23,11 +23,11 @@ public static class AquarelleBuilder
         if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(CheminScene);
     }
 
-    [MenuItem("Aquarelle/Reconstruire la scene (remet les reglages d'origine)")]
+    [MenuItem("Aquarelle/Reconstruire Prairie et Ferme (remet les reglages d'origine)")]
     static void Reconstruire()
     {
-        if (!EditorUtility.DisplayDialog("Aquarelle", "Reconstruire la scène Prairie ? Vos réglages de matériaux et vos modifications de cette scène seront remplacés.", "Reconstruire", "Annuler")) return;
-        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) Construire();
+        if (!EditorUtility.DisplayDialog("Aquarelle", "Reconstruire les scènes Prairie et Ferme ? Vos réglages de matériaux et vos modifications de ces scènes seront remplacés.", "Reconstruire", "Annuler")) return;
+        if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) ToutConstruire();
     }
 
     /// Ligne de commande : construit, puis enregistre des images dans le dossier donne par -aquaSortie.
@@ -131,14 +131,33 @@ public static class AquarelleBuilder
 
     static Texture2D bruit;
 
-    static Material Mat(string nom, string ombre, string voisin, params (string, float)[] reglages)
+    static Material Mat(string nom, string ombre, string voisin, params (string, float)[] reglages) => MatShader("Aquarelle/Objet", nom, ombre, voisin, reglages);
+
+    static Material MatShader(string shader, string nom, string ombre, string voisin, params (string, float)[] reglages)
     {
-        var m = new Material(Shader.Find("Aquarelle/Objet")) { name = nom, enableInstancing = true };
+        var m = new Material(Shader.Find(shader)) { name = nom, enableInstancing = true };
         m.SetTexture("_BruitTex", bruit); m.SetFloat("_CouleursSommets", 1);
         m.SetColor("_CouleurOmbre", Hex(ombre)); m.SetColor("_CouleurVoisine", Hex(voisin));
         foreach (var (p, v) in reglages) m.SetFloat(p, v);
         return Enregistrer(m, Gen + nom + ".mat");
     }
+
+    static void Materiaux(out Material sol, out Material bati, out Material feuillage, out Material herbe, out Material eau, out Material perso, out Material papier)
+    {
+        sol = Mat("Sol", "BDC4EA", "8C8A55", ("_VariationLavis", 0.75f), ("_Dilution", 0.25f), ("_SeuilLumiere", 0.93f), ("_MelangeVoisine", 0.7f));
+        bati = Mat("Bati", "BDB8E2", "8A7F80", ("_VariationLavis", 0.45f), ("_EchelleLavis", 0.16f), ("_Lisere", 0.3f), ("_IrregulariteBord", 0.2f), ("_Disparait", 2));
+        feuillage = Mat("Feuillage", "9DB4D2", "90904A", ("_Effrange", 0.75f), ("_VariationLavis", 0.9f), ("_EchelleLavis", 0.14f), ("_SeuilOmbre", 0.52f), ("_SeuilLumiere", 0.8f), ("_IrregulariteBord", 0.55f), ("_Dilution", 0.45f), ("_Lisere", 0.5f), ("_Disparait", 2), ("_Souplesse", 0.3f));
+        // Meme matiere pour ce qui est etale sur toute la scene en un seul modele (cloture, fleurs).
+        Mat("BatiEtale", "BDB8E2", "8A7F80", ("_VariationLavis", 0.45f), ("_EchelleLavis", 0.16f), ("_Lisere", 0.3f), ("_IrregulariteBord", 0.2f), ("_Disparait", 1));
+        herbe = Mat("Herbe", "B5C4E4", "8C8A55", ("_VariationLavis", 0.8f), ("_Disparait", 1), ("_Souplesse", 0.7f), ("_PoidsVent", 1));
+        eau = Mat("Eau", "B4C8F0", "70909A", ("_VariationLavis", 1.1f), ("_EchelleLavis", 0.12f), ("_EchelleBord", 0.2f), ("_Courant", 0.02f), ("_SeuilLumiere", 0.92f), ("_Dilution", 0.2f));
+        perso = MatShader("Aquarelle/Gouache", "MatPersonnage", "A79BD6", "808080");
+        papier = new Material(Shader.Find("Aquarelle/Papier")) { name = "Papier" };
+        papier.SetTexture("_BruitTex", bruit); papier.EnableKeyword("_TRAIT");
+        papier = Enregistrer(papier, Gen + "Papier.mat");
+    }
+
+    static Material Etale => AssetDatabase.LoadAssetAtPath<Material>(Gen + "BatiEtale.mat");
 
     // ------------------------------------------------------------ Rendu URP
 
@@ -357,16 +376,16 @@ public static class AquarelleBuilder
         {
             float x = Random.Range(-17f, 17f), z = Random.Range(-17f, 17f);
             if (!Libre(x, z, 0.1f) || Mathf.PerlinNoise(x * 0.3f + 45, z * 0.3f + 45) < 0.45f) continue;
-            Color c = Color.Lerp(Hex("6E9E45"), Hex("B7C65A"), Random.value);
+            Color c = Color.Lerp(Hex("6E9E45"), Hex("B7C65A"), Random.value), pointe = new Color(c.r, c.g, c.b, 0);   // alpha 0 = plie au vent
             for (int i = 0; i < 5; i++)
             {
                 Vector3 p = Sol(x + Random.Range(-0.16f, 0.16f), z + Random.Range(-0.16f, 0.16f));
                 Vector3 l = Quaternion.Euler(0, Random.Range(-20f, 110f), 0) * Vector3.right * 0.045f;
                 Vector3 h = p + new Vector3(Random.Range(-0.14f, 0.14f), Random.Range(0.25f, 0.5f), Random.Range(-0.14f, 0.14f));
                 // Deux faces avec la meme normale : l'herbe s'eclaire comme le sol.
-                int a = m.Sommet(p - l, Vector3.up, c); m.Sommet(h, Vector3.up, c); m.Sommet(p + l, Vector3.up, c);
+                int a = m.Sommet(p - l, Vector3.up, c); m.Sommet(h, Vector3.up, pointe); m.Sommet(p + l, Vector3.up, c);
                 m.Triangle(a, a + 1, a + 2);
-                a = m.Sommet(p - l, Vector3.up, c); m.Sommet(h, Vector3.up, c); m.Sommet(p + l, Vector3.up, c);
+                a = m.Sommet(p - l, Vector3.up, c); m.Sommet(h, Vector3.up, pointe); m.Sommet(p + l, Vector3.up, c);
                 m.Triangle(a, a + 2, a + 1);
             }
         }
@@ -444,15 +463,7 @@ public static class AquarelleBuilder
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         bruit = Bruit();
-        var sol = Mat("Sol", "BDC4EA", "8C8A55", ("_VariationLavis", 0.75f), ("_Dilution", 0.25f), ("_SeuilLumiere", 0.93f), ("_MelangeVoisine", 0.7f));
-        var bati = Mat("Bati", "BDB8E2", "8A7F80", ("_VariationLavis", 0.45f), ("_EchelleLavis", 0.16f), ("_Lisere", 0.3f), ("_IrregulariteBord", 0.2f));
-        var feuillage = Mat("Feuillage", "9DB4D2", "90904A", ("_Effrange", 0.75f), ("_VariationLavis", 0.9f), ("_EchelleLavis", 0.14f), ("_SeuilOmbre", 0.52f), ("_SeuilLumiere", 0.8f), ("_IrregulariteBord", 0.55f), ("_Dilution", 0.45f), ("_Lisere", 0.5f));
-        var herbe = Mat("Herbe", "B5C4E4", "8C8A55", ("_VariationLavis", 0.8f));
-        var eau = Mat("Eau", "B4C8F0", "70909A", ("_VariationLavis", 1.1f), ("_EchelleLavis", 0.12f), ("_EchelleBord", 0.2f), ("_Courant", 0.02f), ("_SeuilLumiere", 0.92f), ("_Dilution", 0.2f));
-        var perso = Mat("MatPersonnage", "B8AEDC", "8A7F80", ("_AncrageObjet", 1), ("_VariationLavis", 0.5f), ("_EchelleLavis", 0.4f), ("_EchelleBord", 0.7f), ("_IrregulariteBord", 0.25f), ("_Dilution", 0.25f));
-        var papier = new Material(Shader.Find("Aquarelle/Papier")) { name = "Papier" };
-        papier.SetTexture("_BruitTex", bruit); papier.EnableKeyword("_TRAIT");
-        papier = Enregistrer(papier, Gen + "Papier.mat");
+        Materiaux(out var sol, out var bati, out var feuillage, out var herbe, out var eau, out var perso, out var papier);
         int rendu = PreparerRendu(papier);
 
         RenderSettings.skybox = null; RenderSettings.fog = false;
@@ -470,7 +481,7 @@ public static class AquarelleBuilder
         var bm = maison.AddComponent<BoxCollider>(); bm.center = new Vector3(0, 1.2f, 0); bm.size = new Vector3(3.4f, 2.4f, 2.6f);
         float xp = Riviere(-1);
         Poser("Pont", Garder(Pont()), bati, new Vector3(xp, -0.02f, Chemin(xp)), -8, 1, decor).AddComponent<MeshCollider>();
-        Poser("Cloture", Garder(Cloture()), bati, Vector3.zero, 0, 1, decor);
+        Poser("Cloture", Garder(Cloture()), Etale, Vector3.zero, 0, 1, decor);
 
         var rochers = new[] { Garder(Rocher(1)), Garder(Rocher(2)) };
         int nr = 0;
@@ -488,7 +499,7 @@ public static class AquarelleBuilder
             cc.radius = 0.35f; cc.height = 3; cc.center = Vector3.up * 1.5f;
         }
         Poser("Herbes", Garder(Herbes()), herbe, Vector3.zero, 0, 1, decor, false);
-        Poser("Fleurs", Garder(Fleurs()), bati, Vector3.zero, 0, 1, decor, false);
+        Poser("Fleurs", Garder(Fleurs()), Etale, Vector3.zero, 0, 1, decor, false);
         Poser("Corbeau", Garder(Corbeau()), perso, Poteau(4) + Vector3.up * 0.8f, 160, 1, decor);
 
         var heros = Poser("Promeneuse", Garder(Personnage()), perso, Sol(-0.4f, Chemin(-0.4f)), 215, 1.1f);
